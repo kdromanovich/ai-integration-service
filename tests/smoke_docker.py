@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 import time
 from uuid import uuid4
 
@@ -47,7 +49,12 @@ def main() -> None:
     duplicate.raise_for_status()
     assert duplicate.json()["id"] == job_id
 
-    deadline = time.time() + 45
+    if "--resume-dispatcher" in sys.argv:
+        # CI starts only the API and worker. Verify a committed job survives a missing publisher.
+        assert first_body["status"] == duplicate.json()["status"] == "queued"
+        subprocess.run(["docker", "compose", "up", "-d", "dispatcher"], check=True)
+
+    deadline = time.time() + 75
     final = None
     while time.time() < deadline:
         status = httpx.get(f"{BASE_URL}/v1/jobs/{job_id}", headers=HEADERS, timeout=5.0)
@@ -61,7 +68,7 @@ def main() -> None:
     assert final["status"] == "completed", final
     assert final["result"]["accepted"] is True
     assert final["result"]["echo"] == payload["payload"]
-    print(f"Docker smoke test completed job {job_id} through API -> Redis/Celery -> worker -> upstream -> PostgreSQL")
+    print(f"Docker smoke test completed job {job_id} via transactional outbox and Celery")
 
 
 if __name__ == "__main__":

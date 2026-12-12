@@ -17,8 +17,9 @@ jobs:
       - name: Docker Compose end-to-end smoke test
         run: |
           cp .env.example .env
-          docker compose up --build -d
-          python tests/smoke_docker.py
+          docker compose build
+          docker compose up -d api worker
+          python tests/smoke_docker.py --resume-dispatcher
 
       - name: Show Docker Compose logs on failure
         if: failure()

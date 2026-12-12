@@ -2,6 +2,11 @@ services:
   api:
     build: .
     env_file: .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     ports:
       - "8002:8000"
     depends_on:
@@ -20,7 +25,18 @@ services:
       redis:
         condition: service_healthy
       api:
-        condition: service_started
+        condition: service_healthy
+
+  dispatcher:
+    build: .
+    env_file: .env
+    command: python -m app.dispatcher
+    restart: on-failure
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   postgres:
     image: postgres:17-alpine

@@ -11,7 +11,6 @@ from app.rate_limit import rate_limit, redis_client
 from app.schemas import JobCreate, JobResponse
 from app.security import require_api_key
 from app.service import create_or_get_job, get_job
-from app.tasks import process_job
 
 settings = get_settings()
 
@@ -48,13 +47,11 @@ def create_job(
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=8, max_length=120),
 ):
     rate_limit("api")
-    job, created = create_or_get_job(
+    job, _ = create_or_get_job(
         idempotency_key,
         payload.payload,
         str(payload.callback_url) if payload.callback_url else None,
     )
-    if created:
-        process_job.delay(job.id)
     result = json.loads(job.response_json) if job.response_json else None
     return JobResponse(
         id=job.id,
